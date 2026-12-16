@@ -26,7 +26,7 @@ bool sunucuBasladi = false;
 unsigned long sonWifiDeneme = 0;
 
 // --- Sensörler ---
-#define DHTPIN 0
+#define DHTPIN 4
 #define DHTTYPE DHT21
 DHT dht(DHTPIN, DHTTYPE);
 
@@ -917,7 +917,7 @@ void setup() {
   Serial.begin(115200);
 
   gpsSerial.setRxBufferSize(1024);                       
-  gpsSerial.begin(9600, SERIAL_8N1, 16, 4);  // RX=16 (GPS TX), TX=4 (GPS RX)
+  gpsSerial.begin(9600, SERIAL_8N1, 16, 17);  // RX=16 (GPS TX), TX=17 (GPS RX)
 
   pinMode(BUZZER_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
