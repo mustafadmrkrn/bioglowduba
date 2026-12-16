@@ -11,10 +11,6 @@
 #include <TinyGPSPlus.h>
 #include <Preferences.h>
 
-// --- YENİ: 433MHz RF Kütüphaneleri ---
-#include <RH_ASK.h>
-#include <SPI.h> // RH_ASK için gereklidir
-
 // --- WI-FI ---
 #include "secrets.h"
 const char* ssid = WIFI_SSID;
@@ -28,11 +24,6 @@ const int   daylightOffset_sec = 0;
 WiFiServer server(80);
 bool sunucuBasladi = false;
 unsigned long sonWifiDeneme = 0;
-
-// --- YENİ: RF Modülü Tanımlaması ---
-// Hız: 2000 bps, RX: 39 (kullanılmıyor), TX: 13, PTT: 14 (kullanılmıyor)
-// GPIO0 ve GPIO12 strapping pinidir, bu yüzden kullanılmadı.
-RH_ASK rf_driver(2000, 39, 13, 14);
 
 // --- Sensörler ---
 #define DHTPIN 0
@@ -101,7 +92,7 @@ float nem = NAN, sicaklik = NAN, basinc = NAN, voltaj = 0;
 volatile float dalga = 0;
 int ham = 0;
 float turbYuzde = 0;
-unsigned long sonOkuma = 0, sonPusula = 0, sonRf = 0;
+unsigned long sonOkuma = 0, sonPusula = 0;
 float ivmeMin = 1e9, ivmeMax = -1e9;
 
 // ================== PUSULA (GY-271) — KALİBRASYONLU OKUMA ==================
@@ -751,7 +742,7 @@ void sensorleriOku() {
   digitalWrite(BUZZER_PIN, isiAlarm ? HIGH : LOW);
 }
 
-// MPU ayrı bir task'ta örneklenir: web/RF/ultrasonik beklemeleri örneklemeyi durdurmaz.
+// MPU ayrı bir task'ta örneklenir: web/ultrasonik beklemeleri örneklemeyi durdurmaz.
 // Wire1'i yalnızca bu task kullanır.
 void dalgaGorevi(void *) {
   TickType_t son = xTaskGetTickCount();
@@ -925,13 +916,6 @@ void agKontrol() {
 void setup() {
   Serial.begin(115200);
 
-  // --- RF MODÜLÜNÜ BAŞLAT ---
-  if (!rf_driver.init()) {
-    Serial.println("[RF] Baslatilamadi!");
-  } else {
-    Serial.println("[RF] 433MHz Verici Aktif!");
-  }
-
   gpsSerial.setRxBufferSize(1024);                       
   gpsSerial.begin(9600, SERIAL_8N1, 16, 4);  // RX=16 (GPS TX), TX=4 (GPS RX)
 
@@ -976,19 +960,6 @@ void setup() {
 
 void loop() {
   unsigned long now = millis();
-
-  // --- YENİ: 433MHz İLE VERİ YAYINI (3 Saniyede Bir) ---
-  if (now - sonRf >= 3000) {
-    sonRf = now;
-    // Paket: N,Sıcaklık,Dalga,Açı,GPSgeçerli,Enlem,Boylam (Örn: N,25.4,1.2,180,1,36.5400,32.0000)
-    // Sıcaklık okunamazsa -99.0 gider. GPSgeçerli 0 ise konuma güvenme.
-    char rfPaket[60];
-    snprintf(rfPaket, sizeof(rfPaket), "N,%.1f,%.1f,%d,%d,%.4f,%.4f", isnan(sicaklik) ? -99.0f : sicaklik, (float)dalga, pusulaAci, gpsKonumGecerli ? 1 : 0, dubaLat, dubaLon);
-    
-    // Veriyi havaya basıyoruz
-    rf_driver.send((uint8_t *)rfPaket, strlen(rfPaket));
-    Serial.printf("[RF 433MHz] Yayinci gonderdi: %s\n", rfPaket);
-  }
 
   // GPS
   while (gpsSerial.available() > 0) gps.encode(gpsSerial.read());
