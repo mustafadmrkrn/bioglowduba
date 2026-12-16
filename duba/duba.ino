@@ -35,7 +35,7 @@ unsigned long sonWifiDeneme = 0;
 RH_ASK rf_driver(2000, 39, 13, 14);
 
 // --- Sensörler ---
-#define DHTPIN 19
+#define DHTPIN 0
 #define DHTTYPE DHT21
 DHT dht(DHTPIN, DHTTYPE);
 
