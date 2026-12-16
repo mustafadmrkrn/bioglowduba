@@ -35,7 +35,7 @@ unsigned long sonWifiDeneme = 0;
 RH_ASK rf_driver(2000, 39, 13, 14);
 
 // --- Sensörler ---
-#define DHTPIN 4
+#define DHTPIN 19
 #define DHTTYPE DHT21
 DHT dht(DHTPIN, DHTTYPE);
 
@@ -933,7 +933,7 @@ void setup() {
   }
 
   gpsSerial.setRxBufferSize(1024);                       
-  gpsSerial.begin(9600, SERIAL_8N1, 16, 17);
+  gpsSerial.begin(9600, SERIAL_8N1, 16, 4);  // RX=16 (GPS TX), TX=4 (GPS RX)
 
   pinMode(BUZZER_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
