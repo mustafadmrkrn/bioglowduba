@@ -10,6 +10,8 @@
 #include <DallasTemperature.h>
 #include <TinyGPSPlus.h>
 #include <Preferences.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 
 // --- WI-FI ---
 #include "secrets.h"
@@ -811,7 +813,7 @@ void mesafePencereKapat() {
   mMin = 1e9; mMax = -1e9; mToplam = 0; mSayi = 0;
 }
 
-void jsonGonder(WiFiClient &c) {
+String jsonUret() {
   time_t now = time(nullptr);
   bool alarm = isiAlarm;
   String j = "{";
@@ -842,13 +844,38 @@ void jsonGonder(WiFiClient &c) {
   j += "\"rssi\":" + String(WiFi.RSSI()) + ",";
   j += "\"up\":" + String(millis() / 1000);
   j += "}";
+  return j;
+}
 
+void jsonGonder(WiFiClient &c) {
+  String j = jsonUret();
   c.println("HTTP/1.1 200 OK");
   c.println("Content-Type: application/json; charset=utf-8");
   c.println("Cache-Control: no-store");
   c.println("Connection: close");
   c.println();
   c.print(j);
+}
+
+// Verileri 5 sn'de bir Firebase Realtime Database'e yazar (/duba/son).
+// Ayrı task'ta çalışır, HTTPS beklemesi ana döngüyü durdurmaz.
+void bulutGorevi(void *) {
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(5000));
+    if (WiFi.status() != WL_CONNECTED || time(nullptr) < 100000) continue;
+    WiFiClientSecure istemci;
+    istemci.setInsecure();                      // sertifika doğrulaması yok (basitlik için)
+    HTTPClient http;
+    String url = String(FIREBASE_HOST) + "/duba/son.json";
+    if (strlen(FIREBASE_AUTH) > 0) url += String("?auth=") + FIREBASE_AUTH;
+    if (http.begin(istemci, url)) {
+      http.setTimeout(8000);
+      http.addHeader("Content-Type", "application/json");
+      int kod = http.PUT(jsonUret());
+      if (kod != 200) Serial.printf("[Bulut] Firebase hata: %d\n", kod);
+      http.end();
+    }
+  }
 }
 
 void sayfaGonder(WiFiClient &c) {
@@ -956,6 +983,7 @@ void setup() {
   }
   agKontrol();
   sensorleriOku();
+  xTaskCreatePinnedToCore(bulutGorevi, "bulut", 10240, NULL, 1, NULL, 0);
 }
 
 void loop() {

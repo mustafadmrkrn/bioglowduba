@@ -229,12 +229,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
 
 </div>
 
-<script>
-const _f=window.fetch;window.fetch=async(u,o)=>{if(!String(u).startsWith('/api/'))return _f(u,o);
-const n=Date.now()/1000,r=(b,a)=>+(b+a*Math.sin(n/7)).toFixed(1);
-return new Response(JSON.stringify({t:r(18,1),h:r(62,4),p:r(1014,1),w:r(9,6),sw:r(19,.5),dsd:0,d:r(85,3),dw:r(4,2),lat:36.54,lon:32,gps:false,gpsd:true,sat:3,comp:Math.round(r(180,40)),tb:78,esik:30,alarm:false,epoch:Math.floor(n),tz:10800,rssi:-58,up:Math.floor(performance.now()/1000)}))};
-</script>
-<div style="position:fixed;right:8px;bottom:4px;z-index:9999;font:11px sans-serif;color:#fbbf24">DEMO · veriler simülasyon</div>
+<script src="config.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const N=60, H={t:[],h:[],p:[],d:[],sw:[]};
@@ -402,7 +397,6 @@ setInterval(tick,250);
 const DSM={1:"Hat LOW: 4.7k direnç yok ya da DATA, GND'ye kısa",2:"Cihaz bulunamadı: 3 kabloyu kontrol et",3:"Okuma hatası (CRC): kablo/gürültü",4:"Ölçüm başlatılıyor…"};
 
 function render(d){
-  if(d.epoch<100000) fetch("/api/settime?e="+Math.floor(Date.now()/1000)).catch(()=>{});
   if(d.epoch>100000){offset=(d.epoch+d.tz)*1000-Date.now();synced=true;$("sync").textContent="● Saat senkronize";$("sync").style.color="var(--ok)";}
   else{$("sync").textContent="⏳ Saat bekleniyor…";$("sync").style.color="var(--warn)";}
 
@@ -457,12 +451,15 @@ function render(d){
 
 function link(ok){
   $("dLink").className="dot "+(ok?"ok":"bad");
-  $("tLink").textContent=ok?"Canlı":"Bağlantı koptu";
+  $("tLink").textContent=ok?"Canlı":"Duba çevrimdışı";
 }
 async function poll(){
   try{
-    const r=await fetch("/api/data",{cache:"no-store"});
-    render(await r.json()); fail=0; link(true);
+    const r=await fetch(FB_URL+"/duba/son.json",{cache:"no-store"});
+    const d=await r.json(); if(!d) throw 0;
+    const yas=Date.now()/1000-d.epoch;      // cihazin son yazmasindan beri gecen sn
+    d.epoch=Math.floor(Date.now()/1000);    // saat tarayicidan
+    render(d); fail=0; link(yas<45);
   }catch(e){ if(++fail>=2) link(false); }
 }
 $("w1").setAttribute("d",wavePath(2,0));$("w2").setAttribute("d",wavePath(2,2));
