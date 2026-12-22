@@ -860,8 +860,15 @@ void jsonGonder(WiFiClient &c) {
 // Verileri 5 sn'de bir Firebase Realtime Database'e yazar (/duba/son).
 // Ayrı task'ta çalışır, HTTPS beklemesi ana döngüyü durdurmaz.
 void bulutGorevi(void *) {
+  unsigned long sonBasari = millis();
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(5000));
+    // 3 dk boyunca hiç başarılı yazma olmadıysa kartı yeniden başlat (takılma/bellek sorunu için)
+    if (millis() - sonBasari > 180000UL) {
+      Serial.printf("[Bulut] 3 dk yazilamadi, yeniden baslatiliyor. Bos bellek: %u\n", ESP.getFreeHeap());
+      delay(200);
+      ESP.restart();
+    }
     if (WiFi.status() != WL_CONNECTED || time(nullptr) < 100000) continue;
     WiFiClientSecure istemci;
     istemci.setInsecure();                      // sertifika doğrulaması yok (basitlik için)
@@ -872,8 +879,11 @@ void bulutGorevi(void *) {
       http.setTimeout(8000);
       http.addHeader("Content-Type", "application/json");
       int kod = http.PUT(jsonUret());
-      if (kod != 200) Serial.printf("[Bulut] Firebase hata: %d\n", kod);
+      if (kod == 200) sonBasari = millis();
+      else Serial.printf("[Bulut] Firebase hata: %d  bos bellek: %u\n", kod, ESP.getFreeHeap());
       http.end();
+    } else {
+      Serial.println("[Bulut] http.begin basarisiz");
     }
   }
 }
