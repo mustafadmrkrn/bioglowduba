@@ -8,4 +8,4 @@
 ## Uyarılar
 - AJ-SR04M ECHO ve bulanıklık sensörü 5V verebilir: ESP32'ye girmeden gerilim bölücü kullan.
 
-`docs/index.html`: arayüzün simülasyon verili demosu.
+`docs/index.html`: Firebase'den canlı veri okuyan web paneli (GitHub Pages).
