@@ -9,3 +9,6 @@
 - AJ-SR04M ECHO ve bulanıklık sensörü 5V verebilir: ESP32'ye girmeden gerilim bölücü kullan.
 
 `docs/index.html`: Firebase'den canlı veri okuyan web paneli (GitHub Pages).
+
+## Geçmiş ölçümler
+Cihaz her dakika `/duba/olcumler/<epoch>` yoluna kayıt yazar. `docs/gecmis.html` son 6 saat, 24 saat veya 7 günü grafikler ve CSV olarak indirir.

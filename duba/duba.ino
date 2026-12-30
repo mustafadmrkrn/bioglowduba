@@ -857,33 +857,66 @@ void jsonGonder(WiFiClient &c) {
   c.print(j);
 }
 
+// Geçmiş kaydı için kısa ölçüm paketi (dakikada bir saklanır)
+String olcumJson() {
+  String j = "{";
+  j += "\"epoch\":" + String((unsigned long)time(nullptr)) + ",";
+  j += "\"t\":" + num(sicaklik) + ",";
+  j += "\"h\":" + num(nem) + ",";
+  j += "\"p\":" + num(basinc) + ",";
+  j += "\"sw\":" + num(suSicaklik) + ",";
+  j += "\"d\":" + num(mesafe) + ",";
+  j += "\"tb\":" + String(turbYuzde, 0) + ",";
+  j += "\"w\":" + (mpuBagli ? num((float)dalga) : String("null")) + ",";
+  j += "\"comp\":" + String(pusulaAci) + ",";
+  j += "\"gps\":" + String(gpsKonumGecerli ? "true" : "false") + ",";
+  j += "\"lat\":" + String(dubaLat, 6) + ",";
+  j += "\"lon\":" + String(dubaLon, 6) + ",";
+  j += "\"rssi\":" + String(WiFi.RSSI());
+  j += "}";
+  return j;
+}
+
+// Firebase'e PUT atar, HTTP kodunu döndürür
+int firebasePut(const String &yol, const String &govde) {
+  WiFiClientSecure istemci;
+  istemci.setInsecure();
+  HTTPClient http;
+  String url = String(FIREBASE_HOST) + yol + ".json";
+  if (strlen(FIREBASE_AUTH) > 0) url += String("?auth=") + FIREBASE_AUTH;
+  if (!http.begin(istemci, url)) return -100;
+  http.setTimeout(8000);
+  http.addHeader("Content-Type", "application/json");
+  int kod = http.PUT(govde);
+  http.end();
+  return kod;
+}
+
 // Verileri 5 sn'de bir Firebase Realtime Database'e yazar (/duba/son).
 // Ayrı task'ta çalışır, HTTPS beklemesi ana döngüyü durdurmaz.
 void bulutGorevi(void *) {
   unsigned long sonBasari = millis();
+  unsigned long sonGecmis = 0;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(5000));
-    // 3 dk boyunca hiç başarılı yazma olmadıysa kartı yeniden başlat (takılma/bellek sorunu için)
+    // 3 dk boyunca hiç başarılı yazma olmadıysa kartı yeniden başlat
     if (millis() - sonBasari > 180000UL) {
       Serial.printf("[Bulut] 3 dk yazilamadi, yeniden baslatiliyor. Bos bellek: %u\n", ESP.getFreeHeap());
       delay(200);
       ESP.restart();
     }
     if (WiFi.status() != WL_CONNECTED || time(nullptr) < 100000) continue;
-    WiFiClientSecure istemci;
-    istemci.setInsecure();                      // sertifika doğrulaması yok (basitlik için)
-    HTTPClient http;
-    String url = String(FIREBASE_HOST) + "/duba/son.json";
-    if (strlen(FIREBASE_AUTH) > 0) url += String("?auth=") + FIREBASE_AUTH;
-    if (http.begin(istemci, url)) {
-      http.setTimeout(8000);
-      http.addHeader("Content-Type", "application/json");
-      int kod = http.PUT(jsonUret());
-      if (kod == 200) sonBasari = millis();
-      else Serial.printf("[Bulut] Firebase hata: %d  bos bellek: %u\n", kod, ESP.getFreeHeap());
-      http.end();
-    } else {
-      Serial.println("[Bulut] http.begin basarisiz");
+
+    // 1) Anlık değer: /duba/son
+    int kod = firebasePut("/duba/son", jsonUret());
+    if (kod == 200) sonBasari = millis();
+    else Serial.printf("[Bulut] son hata: %d  bos bellek: %u\n", kod, ESP.getFreeHeap());
+
+    // 2) Geçmiş kaydı: dakikada bir /duba/olcumler/<epoch>
+    if (kod == 200 && (sonGecmis == 0 || millis() - sonGecmis >= 60000UL)) {
+      int k2 = firebasePut("/duba/olcumler/" + String((unsigned long)time(nullptr)), olcumJson());
+      if (k2 == 200) sonGecmis = millis();
+      else Serial.printf("[Bulut] olcum hata: %d\n", k2);
     }
   }
 }

@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="tr"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NETA Duba · Geçmiş Ölçümler</title>
+<style>
+:root{--bg:#060b16;--panel:#0e1626;--line:#1e2b45;--text:#e8eefc;--mute:#7f8fb0;--acc:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:18px}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:17px;letter-spacing:.14em;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+a{color:var(--acc);text-decoration:none;font-weight:600}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,.btn{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer}
+button.on{border-color:var(--acc);color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:600;display:flex;justify-content:space-between}
+.lbl b{color:var(--text);letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+svg{width:100%;height:150px;display:block;margin-top:10px}
+.sub{font-size:12px;color:var(--mute);margin:6px 0 14px}
+#durum{color:var(--mute);font-size:13px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<div class="top">
+  <div><h1>NETA DUBA · GEÇMİŞ ÖLÇÜMLER</h1><div class="sub" id="durum">Yükleniyor…</div></div>
+  <div class="bar">
+    <a href="./">← Canlı panel</a>
+    <button data-h="6">6 saat</button><button data-h="24" class="on">24 saat</button><button data-h="168">7 gün</button>
+    <button id="csv">CSV indir</button>
+  </div>
+</div>
+<div class="grid" id="g"></div>
+</div>
+<script src="config.js"></script>
+<script>
+const SERIES=[
+  {k:"t",   ad:"Hava sıcaklığı",   br:"°C", renk:"#f87171"},
+  {k:"sw",  ad:"Su sıcaklığı",     br:"°C", renk:"#22d3ee"},
+  {k:"h",   ad:"Bağıl nem",        br:"%",  renk:"#38bdf8"},
+  {k:"p",   ad:"Hava basıncı",     br:"hPa",renk:"#a78bfa"},
+  {k:"tb",  ad:"Su berraklığı",    br:"%",  renk:"#34d399"},
+  {k:"w",   ad:"Titreşim indeksi", br:"",   renk:"#fbbf24"},
+  {k:"d",   ad:"Su seviyesi (mesafe)", br:"cm", renk:"#2dd4bf"}
+];
+const pad=n=>String(n).padStart(2,"0");
+const fmt=e=>{const d=new Date(e*1000);return pad(d.getDate())+"."+pad(d.getMonth()+1)+" "+pad(d.getHours())+":"+pad(d.getMinutes());};
+let saat=24, veri=[];
+
+async function yukle(){
+  $d("Yükleniyor…");
+  const adet=Math.min(saat*60,10080);
+  const url=FB_URL+'/duba/olcumler.json?orderBy=%22$key%22&limitToLast='+adet;
+  try{
+    const r=await fetch(url,{cache:"no-store"}); const o=await r.json();
+    veri=o?Object.values(o).filter(x=>x&&x.epoch).sort((a,b)=>a.epoch-b.epoch):[];
+  }catch(e){veri=[];}
+  const alt=Date.now()/1000-saat*3600;
+  veri=veri.filter(x=>x.epoch>=alt);
+  $d(veri.length?veri.length+" ölçüm · "+fmt(veri[0].epoch)+" → "+fmt(veri[veri.length-1].epoch):"Bu aralıkta kayıtlı ölçüm yok.");
+  ciz();
+}
+function $d(t){document.getElementById("durum").textContent=t;}
+
+function ciz(){
+  const g=document.getElementById("g"); g.innerHTML="";
+  SERIES.forEach(s=>{
+    const n=veri.filter(x=>x[s.k]!=null);
+    const c=document.createElement("div"); c.className="card";
+    if(!n.length){c.innerHTML='<div class="lbl">'+s.ad+'</div><div class="sub">Veri yok</div>';g.appendChild(c);return;}
+    const v=n.map(x=>x[s.k]), mn=Math.min(...v), mx=Math.max(...v), son=v[v.length-1];
+    const ort=v.reduce((a,b)=>a+b,0)/v.length, r=(mx-mn)||1;
+    const t0=n[0].epoch, t1=n[n.length-1].epoch, dt=(t1-t0)||1;
+    const pts=n.map(x=>((x.epoch-t0)/dt*400).toFixed(1)+","+(130-(x[s.k]-mn)/r*110).toFixed(1)).join(" ");
+    c.innerHTML='<div class="lbl"><span>'+s.ad+'</span><b>'+son.toFixed(1)+' '+s.br+'</b></div>'+
+      '<svg viewBox="0 0 400 150" preserveAspectRatio="none"><polyline points="0,130 '+pts+' 400,130" fill="'+s.renk+'" opacity=".12" stroke="none"/>'+
+      '<polyline points="'+pts+'" fill="none" stroke="'+s.renk+'" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>'+
+      '<div class="sub">En düşük <b style="color:var(--text)">'+mn.toFixed(1)+'</b> · ortalama <b style="color:var(--text)">'+ort.toFixed(1)+'</b> · en yüksek <b style="color:var(--text)">'+mx.toFixed(1)+'</b> '+s.br+'</div>';
+    g.appendChild(c);
+  });
+}
+
+document.querySelectorAll("button[data-h]").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("button[data-h]").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); saat=+b.dataset.h; yukle();
+});
+document.getElementById("csv").onclick=()=>{
+  if(!veri.length)return;
+  const al=["epoch","zaman","t","h","p","sw","d","tb","w","comp","gps","lat","lon","rssi"];
+  const satir=veri.map(x=>al.map(k=>k==="zaman"?new Date(x.epoch*1000).toISOString():(x[k]==null?"":x[k])).join(","));
+  const blob=new Blob([al.join(",")+"\n"+satir.join("\n")],{type:"text/csv"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="duba_olcumler.csv"; a.click();
+};
+yukle(); setInterval(yukle,60000);
+</script></body></html>

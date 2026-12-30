@@ -17,4 +17,5 @@ sub('''    const r=await fetch("/api/data",{cache:"no-store"});
     const yas=Date.now()/1000-d.epoch;      // cihazin son yazmasindan beri gecen sn
     d.epoch=Math.floor(Date.now()/1000);    // saat tarayicidan
     render(d); fail=0; link(yas<45);''')
+sub('<div class="pill">Çalışma ', '<div class="pill"><a href="gecmis.html" style="color:var(--acc);text-decoration:none;font-weight:600">Geçmiş ▸</a></div>\n    <div class="pill">Çalışma ')
 open("docs/index.html", "w", encoding="utf-8").write(page)
