@@ -877,6 +877,43 @@ String olcumJson() {
   return j;
 }
 
+// NTP engelli ağlarda saati Firebase yanıtındaki "Date" başlığından alır (UTC).
+bool saatiFirebasedenAl() {
+  WiFiClientSecure istemci;
+  istemci.setInsecure();
+  HTTPClient http;
+  if (!http.begin(istemci, String(FIREBASE_HOST) + "/.json?shallow=true")) return false;
+  const char *basliklar[] = {"Date"};
+  http.collectHeaders(basliklar, 1);
+  http.setTimeout(8000);
+  int kod = http.GET();
+  bool ok = false;
+  if (kod > 0 && http.hasHeader("Date")) {
+    String d = http.header("Date");              // "Tue, 30 Dec 2026 16:13:15 GMT"
+    int gun, yil, sa, dk, sn; char ay[4];
+    if (sscanf(d.c_str(), "%*3s, %d %3s %d %d:%d:%d", &gun, ay, &yil, &sa, &dk, &sn) == 6) {
+      const char *aylar = "JanFebMarAprMayJunJulAugSepOctNovDec";
+      const char *pm = strstr(aylar, ay);
+      if (pm) {
+        int m = (int)(pm - aylar) / 3 + 1;
+        int y = yil - (m <= 2 ? 1 : 0);
+        int era = (y >= 0 ? y : y - 399) / 400;
+        unsigned yoe = (unsigned)(y - era * 400);
+        unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + gun - 1;
+        unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        long gunSayisi = (long)era * 146097L + (long)doe - 719468L;
+        struct timeval tv;
+        tv.tv_sec = (time_t)(gunSayisi * 86400L + sa * 3600L + dk * 60L + sn);
+        tv.tv_usec = 0;
+        settimeofday(&tv, NULL);
+        ok = true;
+      }
+    }
+  }
+  http.end();
+  return ok;
+}
+
 // Firebase'e PUT atar, HTTP kodunu döndürür
 int firebasePut(const String &yol, const String &govde) {
   WiFiClientSecure istemci;
@@ -897,25 +934,33 @@ int firebasePut(const String &yol, const String &govde) {
 void bulutGorevi(void *) {
   unsigned long sonBasari = millis();
   unsigned long sonGecmis = 0;
+  bool ilk = true;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(5000));
-    // 3 dk boyunca hiç başarılı yazma olmadıysa kartı yeniden başlat
+    if (WiFi.status() != WL_CONNECTED) { sonBasari = millis(); continue; }
+    // Saat yoksa (NTP engelli olabilir) Firebase'den al
+    if (time(nullptr) < 100000) {
+      if (saatiFirebasedenAl()) Serial.println("[Bulut] Saat Firebase'den alindi");
+      else { Serial.println("[Bulut] Saat alinamadi, tekrar denenecek"); sonBasari = millis(); continue; }
+    }
+    // Saat var ama 3 dk boyunca hiç yazılamadıysa kartı yeniden başlat
     if (millis() - sonBasari > 180000UL) {
       Serial.printf("[Bulut] 3 dk yazilamadi, yeniden baslatiliyor. Bos bellek: %u\n", ESP.getFreeHeap());
       delay(200);
       ESP.restart();
     }
-    if (WiFi.status() != WL_CONNECTED || time(nullptr) < 100000) continue;
 
     // 1) Anlık değer: /duba/son
     int kod = firebasePut("/duba/son", jsonUret());
-    if (kod == 200) sonBasari = millis();
-    else Serial.printf("[Bulut] son hata: %d  bos bellek: %u\n", kod, ESP.getFreeHeap());
+    if (kod == 200) {
+      sonBasari = millis();
+      if (ilk) { Serial.println("[Bulut] Ilk yazma basarili"); ilk = false; }
+    } else Serial.printf("[Bulut] son hata: %d  bos bellek: %u\n", kod, ESP.getFreeHeap());
 
     // 2) Geçmiş kaydı: dakikada bir /duba/olcumler/<epoch>
     if (kod == 200 && (sonGecmis == 0 || millis() - sonGecmis >= 60000UL)) {
       int k2 = firebasePut("/duba/olcumler/" + String((unsigned long)time(nullptr)), olcumJson());
-      if (k2 == 200) sonGecmis = millis();
+      if (k2 == 200) { sonGecmis = millis(); Serial.println("[Bulut] Olcum kaydedildi"); }
       else Serial.printf("[Bulut] olcum hata: %d\n", k2);
     }
   }
@@ -970,7 +1015,7 @@ void agKontrol() {
     if (!sunucuBasladi) {
       Serial.print("\nWi-Fi baglandi! Adres: http://");
       Serial.println(WiFi.localIP());
-      configTime(gmtOffset_sec, daylightOffset_sec, ntpServer);
+      configTime(gmtOffset_sec, daylightOffset_sec, ntpServer, "time.google.com", "time.cloudflare.com");
       server.begin();
       sunucuBasladi = true;
     }
@@ -1026,7 +1071,7 @@ void setup() {
   }
   agKontrol();
   sensorleriOku();
-  xTaskCreatePinnedToCore(bulutGorevi, "bulut", 10240, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(bulutGorevi, "bulut", 16384, NULL, 1, NULL, 0);
 }
 
 void loop() {
