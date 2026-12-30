@@ -80,12 +80,12 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
 .leaflet-control-layers,.leaflet-bar a{background:#0e1626!important;color:#e8eefc!important;border-color:#1e2b45!important}
 @media(max-width:760px){.hero{grid-template-columns:1fr}}
 @media (min-width:900px) and (min-height:560px){
-  html,body{height:100%;overflow:hidden}
+  html,body{height:auto}
   body{min-height:0}
-  .wrap{max-width:none;height:100dvh;display:flex;flex-direction:column;padding:10px 16px}
+  .wrap{max-width:none;min-height:100dvh;display:flex;flex-direction:column;padding:10px 16px}
   .top{margin-bottom:10px}
   .banner{margin-bottom:8px;padding:8px 14px}
-  .main{display:grid;grid-template-columns:minmax(250px,.62fr) 1fr 1.2fr;gap:12px;flex:1;min-height:0}
+  .main{display:grid;grid-template-columns:minmax(250px,.62fr) 1fr 1.2fr;gap:12px;flex:none;height:calc(100dvh - 150px);min-height:430px}
   .hero{display:grid;grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:12px;margin:0;min-height:0}
   .clock{font-size:clamp(28px,min(6.5vh,3.6vw),55px)}
   .card{padding:14px}
@@ -109,7 +109,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
     <div class="pill"><span class="dot" id="dLink"></span><span id="tLink">Bağlanıyor</span></div>
     <div class="pill">Wi-Fi <b id="rssi" style="color:var(--text)">--</b> dBm</div>
     <div class="pill">GPS <b id="gpsStat" style="color:var(--text)">--</b></div>
-    <div class="pill"><a href="gecmis.html" style="color:var(--acc);text-decoration:none;font-weight:600">Geçmiş ▸</a></div>
+    <div class="pill"><a href="#grafikler" style="color:var(--acc);text-decoration:none;font-weight:600">Grafikler ▾</a></div>
     <div class="pill">Çalışma <b id="up" style="color:var(--text)">--</b></div>
   </div>
 </div>
@@ -228,9 +228,39 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
     <svg class="spark" id="sW" viewBox="0 0 100 30" preserveAspectRatio="none"></svg></div>
 </div>
 
+<div class="card gsec" id="grafikler">
+  <div class="gtop">
+    <div><div class="lbl">Geçmiş Grafikler</div><div class="gdurum" id="gDurum">Yükleniyor…</div></div>
+    <div class="gbar">
+      <button data-r="gun" class="on">Günlük</button><button data-r="hafta">Haftalık</button><button data-r="ay">Aylık</button>
+      <button id="gCsv">CSV indir</button>
+    </div>
+  </div>
+  <div class="ggrid" id="gGrid"></div>
+</div>
+<style>
+.gsec{margin-top:14px}
+.gtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.gdurum{font-size:12px;color:var(--mute);margin-top:6px;max-width:560px}
+.gbar{display:flex;gap:8px;flex-wrap:wrap}
+.gbar button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer}
+.gbar button.on{border-color:var(--acc);color:var(--acc)}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:14px}
+.gcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.glbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:600;display:flex;justify-content:space-between}
+.glbl b{color:var(--text);letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+.gplot{display:flex;gap:6px;margin-top:10px}
+.gplot svg{flex:1;height:140px;display:block}
+.gy{display:flex;flex-direction:column;justify-content:space-between;font-size:10px;color:var(--mute);font-variant-numeric:tabular-nums;padding:6px 0 4px;min-width:34px;text-align:right}
+.gx{display:flex;justify-content:space-between;font-size:10px;color:var(--mute);margin:4px 0 0 40px}
+.gsub{font-size:12px;color:var(--mute);margin-top:8px}
+.gsub b{color:var(--text)}
+</style>
+
 </div>
 
 <script src="config.js"></script>
+<script src="grafik.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const N=60, H={t:[],h:[],p:[],d:[],sw:[]};

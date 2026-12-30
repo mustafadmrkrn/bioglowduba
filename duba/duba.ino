@@ -914,6 +914,38 @@ bool saatiFirebasedenAl() {
   return ok;
 }
 
+// ---- Saatlik özet (haftalık/aylık grafikler için) ----
+const char *AGR_AD[7] = {"t", "h", "p", "sw", "d", "tb", "w"};
+float agrTop[7], agrMin[7], agrMax[7];
+int agrSay[7];
+unsigned long agrSaat = 0;          // şu an toplanan saat (epoch/3600)
+String agrBekleyen = "";            // gönderilemeyen önceki saatin özeti
+unsigned long agrBekleyenSaat = 0;
+
+void agrSifirla() {
+  for (int i = 0; i < 7; i++) { agrTop[i] = 0; agrSay[i] = 0; agrMin[i] = 1e9; agrMax[i] = -1e9; }
+}
+void agrEkle() {
+  float v[7] = {sicaklik, nem, basinc, suSicaklik, mesafe, turbYuzde, (float)dalga};
+  for (int i = 0; i < 7; i++) {
+    if (isnan(v[i])) continue;
+    agrTop[i] += v[i]; agrSay[i]++;
+    if (v[i] < agrMin[i]) agrMin[i] = v[i];
+    if (v[i] > agrMax[i]) agrMax[i] = v[i];
+  }
+}
+String agrJson(unsigned long saatBasi) {
+  String j = "{\"epoch\":" + String(saatBasi);
+  for (int i = 0; i < 7; i++) {
+    if (agrSay[i] == 0) continue;
+    j += ",\"" + String(AGR_AD[i]) + "\":" + String(agrTop[i] / agrSay[i], 1);
+    j += ",\"" + String(AGR_AD[i]) + "_min\":" + String(agrMin[i], 1);
+    j += ",\"" + String(AGR_AD[i]) + "_max\":" + String(agrMax[i], 1);
+  }
+  return j + "}";
+}
+bool agrVarMi() { for (int i = 0; i < 7; i++) if (agrSay[i] > 0) return true; return false; }
+
 // Firebase'e PUT atar, HTTP kodunu döndürür
 int firebasePut(const String &yol, const String &govde) {
   WiFiClientSecure istemci;
@@ -948,6 +980,23 @@ void bulutGorevi(void *) {
       Serial.printf("[Bulut] 3 dk yazilamadi, yeniden baslatiliyor. Bos bellek: %u\n", ESP.getFreeHeap());
       delay(200);
       ESP.restart();
+    }
+
+    // Saatlik özet toplama
+    unsigned long sa = (unsigned long)time(nullptr) / 3600UL;
+    if (agrSaat == 0) { agrSaat = sa; agrSifirla(); }
+    if (sa != agrSaat) {
+      if (agrVarMi() && agrBekleyen.length() == 0) {
+        agrBekleyenSaat = agrSaat * 3600UL;
+        agrBekleyen = agrJson(agrBekleyenSaat);
+      }
+      agrSaat = sa; agrSifirla();
+    }
+    agrEkle();
+    if (agrBekleyen.length() > 0) {
+      int ka = firebasePut("/duba/saatlik/" + String(agrBekleyenSaat), agrBekleyen);
+      if (ka == 200) { agrBekleyen = ""; Serial.println("[Bulut] Saatlik ozet kaydedildi"); }
+      else Serial.printf("[Bulut] saatlik hata: %d\n", ka);
     }
 
     // 1) Anlık değer: /duba/son
