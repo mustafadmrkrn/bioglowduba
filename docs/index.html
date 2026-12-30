@@ -107,6 +107,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
   <div class="brand"><div class="logo">N</div><div><h1>NETA DUBA</h1><p>OTONOM DENİZ ÜSTÜ GÖZLEM İSTASYONU</p></div></div>
   <div class="pills">
     <div class="pill"><span class="dot" id="dLink"></span><span id="tLink">Bağlanıyor</span></div>
+    <div class="pill"><a href="#" id="rAc" onclick="return false" style="color:var(--acc);text-decoration:none;font-weight:600">✉ Mail gönder</a></div>
     <div class="pill">Wi-Fi <b id="rssi" style="color:var(--text)">--</b> dBm</div>
     <div class="pill">GPS <b id="gpsStat" style="color:var(--text)">--</b></div>
     <div class="pill"><a href="#grafikler" style="color:var(--acc);text-decoration:none;font-weight:600">Grafikler ▾</a></div>
@@ -261,6 +262,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
 
 <script src="config.js"></script>
 <script src="grafik.js"></script>
+<script src="rapor.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const N=60, H={t:[],h:[],p:[],d:[],sw:[]};

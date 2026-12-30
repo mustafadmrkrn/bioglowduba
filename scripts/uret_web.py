@@ -54,4 +54,6 @@ sub('''    const r=await fetch("/api/data",{cache:"no-store"});
     d.epoch=Math.floor(Date.now()/1000);    // saat tarayicidan
     render(d); fail=0; link(yas<45);''')
 sub('<div class="pill">Çalışma ', '<div class="pill"><a href="#grafikler" style="color:var(--acc);text-decoration:none;font-weight:600">Grafikler ▾</a></div>\n    <div class="pill">Çalışma ')
+sub('<div class="pill"><span class="dot" id="dLink"></span><span id="tLink">Bağlanıyor</span></div>', '<div class="pill"><span class="dot" id="dLink"></span><span id="tLink">Bağlanıyor</span></div>\n    <div class="pill"><a href="#" id="rAc" onclick="return false" style="color:var(--acc);text-decoration:none;font-weight:600">✉ Mail gönder</a></div>')
+sub('<script src="grafik.js"></script>', '<script src="grafik.js"></script>\n<script src="rapor.js"></script>')
 open("docs/index.html", "w", encoding="utf-8").write(page)
